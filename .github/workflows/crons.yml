@@ -38,7 +38,7 @@ jobs:
           path: .state
           fetch-depth: 1
 
-      - uses: smndhm/dev-config/ci/setup@3576700602d04e72cf1f4688f97901fc8f87c4ea # main
+      - uses: smndhm/dev-config/ci/setup@d2aae5ea75d99a4760487e8ea5f38fea788de737 # main
 
       # A second layer over GitHub's own masking of these three
       - name: Mask Deezer access tokens
