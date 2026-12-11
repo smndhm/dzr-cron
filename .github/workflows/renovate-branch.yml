@@ -8,7 +8,7 @@ on:
 jobs:
   # Copies @dume/dev-config's files, then runs the CI checks on that commit (see smndhm/dev-config)
   renovate-branch:
-    uses: smndhm/dev-config/.github/workflows/renovate-branch.yml@4fa2258b85bcb6de493ec1b493e77f7f204e1d61 # main
+    uses: smndhm/dev-config/.github/workflows/renovate-branch.yml@acb1f387753f430e9f8391ad6afb02593c707caa # main
     permissions:
       contents: write
       statuses: write
