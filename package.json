@@ -20,7 +20,7 @@
     "@types/node": "24.19.5",
     "@vitest/coverage-v8": "5.1.2",
     "nock": "14.0.17",
-    "oxlint": "1.97.0",
+    "oxlint": "1.98.0",
     "prettier": "3.10.3",
     "tsx": "4.23.16",
     "typescript": "6.0.3",
