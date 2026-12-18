@@ -95,14 +95,36 @@ describe('dzr', () => {
 
   // A 403 that survives the retry is rare enough to be worth a red run and a
   // look, rather than a warning a caller may carry on from
-  test('stops on a refusal that survives the retry, and says on what', async () => {
+  // The run this change is for: refused twice about a second apart, answered on
+  // the third try
+  test('sends a refused request a third time', async () => {
     const refused = nockStatus(/\/playlist\/\d+\/tracks/, 403, 2);
+    const third = nockGetPlaylistIdTracks();
+
+    await expect(getPlaylistTracks('token', 123456789)).resolves.toBeDefined();
+
+    expect(refused.isDone()).toBeTruthy();
+    expect(third.isDone()).toBeTruthy();
+  });
+
+  test('stops on a refusal that survives all three, and says on what', async () => {
+    const refused = nockStatus(/\/playlist\/\d+\/tracks/, 403, 3);
 
     const failed = getPlaylistTracks('token', 123456789);
-    await expect(failed).rejects.toThrow('Deezer answered 403 Forbidden on /playlist/123456789/tracks');
+    await expect(failed).rejects.toThrow('Deezer answered 403 Forbidden on /playlist/123456789/tracks after 3 attempts.');
     await expect(failed).rejects.not.toThrow(TransientError);
 
     expect(refused.isDone()).toBeTruthy();
+    expect(nock.isDone()).toBeTruthy();
+  });
+
+  // A gateway costs fifteen seconds a try, so it keeps its two
+  test('does not send a timed-out request a third time', async () => {
+    const timeouts = nockStatus(/\/playlist\/\d+\/tracks/, 504, 2);
+
+    await expect(getPlaylistTracks('token', 123456789)).rejects.toThrow(TransientError);
+
+    expect(timeouts.isDone()).toBeTruthy();
     expect(nock.isDone()).toBeTruthy();
   });
 
@@ -111,7 +133,7 @@ describe('dzr', () => {
   test('names the path a gateway gave up on', async () => {
     nockStatus(/\/playlist\/\d+\/tracks/, 504, 2);
 
-    await expect(getPlaylistTracks('token', 123456789)).rejects.toThrow('Deezer answered 504 Gateway Timeout on /playlist/123456789/tracks, twice.');
+    await expect(getPlaylistTracks('token', 123456789)).rejects.toThrow('Deezer answered 504 Gateway Timeout on /playlist/123456789/tracks after 2 attempts.');
   });
 
   test('Should respond an error', async () => {

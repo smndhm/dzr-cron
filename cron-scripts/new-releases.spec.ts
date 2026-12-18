@@ -294,13 +294,13 @@ describe('new-releases', () => {
     });
 
     // A refused token is not transient, and carrying on would hide it
-    test('stops on a refusal that survives the retry', async () => {
+    test('stops on a refusal that survives all three tries', async () => {
       resetErrorCount();
       nockGetPlaylist();
       emptyPlaylist();
       nothingPlayed();
       nockGetFavouriteArtists();
-      nockStatus(/\/batch/, 403, 2);
+      nockStatus(/\/batch/, 403, 3);
       const mark = nockPostPlaylistDescriptionCapture();
 
       await newReleases(args);
