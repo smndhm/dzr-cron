@@ -22,13 +22,24 @@ type Params = Record<string, string | number>;
 const RETRIED = new Set([403, 429, 500, 502, 503, 504]);
 
 // What a caller may carry on without, where it knows how. 403 is left out: it
-// is rare enough that one surviving a retry is worth a red run and a look,
+// is rare enough that one surviving its tries is worth a red run and a look,
 // rather than a warning nobody reads.
 const TOLERABLE = new Set([429, 500, 502, 503, 504]);
-const ATTEMPTS = 2;
 
-// Tests set it to nothing rather than wait
-const retryDelay = (env: NodeJS.ProcessEnv = process.env): number => Number(env.DZR_RETRY_DELAY_MS ?? 1000);
+// A refused request comes back in two hundred milliseconds, so one more try
+// costs the wait and nothing else, where a gateway that times out costs fifteen
+// seconds a try and will not answer on the third. Hence three tries for a
+// closed door and two for everything else, measured on a day that lost two
+// runs: both were refused twice about a second apart, so the wait before the
+// last try is the one that had to grow.
+const REFUSED = 403;
+const ATTEMPTS = 2;
+const ATTEMPTS_REFUSED = 3;
+
+// Before the second try, then before the third. Tests set it to nothing rather
+// than wait.
+const WAITS_MS = [1000, 5000];
+const waitFor = (attempt: number, env: NodeJS.ProcessEnv = process.env): number => Number(env.DZR_RETRY_DELAY_MS ?? WAITS_MS[attempt - 1] ?? WAITS_MS[WAITS_MS.length - 1]);
 
 const pause = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
 
@@ -45,28 +56,30 @@ const request = async (method: string, path: string, params: Params) => {
   });
 
   for (let attempt = 1; ; attempt += 1) {
-    const last = attempt === ATTEMPTS;
     let response: Response;
     try {
       response = await fetch(url, { method });
     } catch (e) {
-      if (last) {
+      if (attempt >= ATTEMPTS) {
         throw new TransientError(`Deezer could not be reached on ${path}: ${String(e)}`);
       }
-      await pause(retryDelay());
+      await pause(waitFor(attempt));
       continue;
     }
 
-    if (RETRIED.has(response.status) && !last) {
-      await pause(retryDelay());
+    const attempts = response.status === REFUSED ? ATTEMPTS_REFUSED : ATTEMPTS;
+    if (RETRIED.has(response.status) && attempt < attempts) {
+      await pause(waitFor(attempt));
       continue;
     }
     if (!response.ok) {
       // The path says which playlist, artist or album was refused. Without it a
       // run that read four playlists only said that one of them was, and the
-      // one had to be worked out from the clock.
-      const answered = `Deezer answered ${response.status} ${response.statusText} on ${path}`;
-      throw TOLERABLE.has(response.status) ? new TransientError(`${answered}, twice.`) : new Error(`${answered}.`);
+      // one had to be worked out from the clock. The count says whether the
+      // tries happened, which until now only the log's timestamps showed.
+      const tried = attempt > 1 ? ` after ${attempt} attempts` : '';
+      const answered = `Deezer answered ${response.status} ${response.statusText} on ${path}${tried}`;
+      throw TOLERABLE.has(response.status) ? new TransientError(`${answered}.`) : new Error(`${answered}.`);
     }
 
     // The write endpoints can answer with an empty body
