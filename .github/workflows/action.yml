@@ -9,7 +9,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-      - uses: smndhm/dev-config/ci/setup@54d726fa46dda79ca381b2f1cba24128f5fc920c # main
+      - uses: smndhm/dev-config/ci/setup@698933b41ad8217f74ce2760ef764920fa0c728e # main
       - name: Check types
         run: pnpm run typecheck
       - name: Lint
